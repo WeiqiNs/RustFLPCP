@@ -24,6 +24,9 @@ cargo deny check && cargo machete
 CI (`.github/workflows/ci.yml`) runs these on pushes to `main`, pull requests and a weekly schedule, in three jobs on
 the latest stable Rust: lint, the test suite with `--features parallel`, and docs; tests under coverage, the benchmark
 smoke run and both examples, then an OIDC upload to Codecov; and the dependency audit.
+`Cargo.lock` is committed, so the audit checks pinned versions and can fail on a schedule with no code change when an
+advisory or yank lands; Dependabot (`.github/dependabot.yml`) opens grouped weekly PRs that update the lockfile and
+the actions, and merging one is the usual fix.
 No toolchain or MSRV is pinned: the crate is edition 2024 and uses recently stabilized std APIs, so build with a
 current stable. `cargo llvm-cov`, `cargo deny` and `cargo machete` are separately installed cargo subcommands.
 Clippy pedantic is on through `[lints]` in `Cargo.toml`. The coverage gate is `--fail-uncovered-lines 0` because
