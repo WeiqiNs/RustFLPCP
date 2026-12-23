@@ -35,8 +35,9 @@ let answers: Vec<Fr> = query
 assert!(flp.decide(&query, &answers));
 ```
 
-Under IPFE each `coeffs` is a function key and the verifier sees only the answers;
-`flp.verify(&query, &vector)` is the plaintext shortcut. This is `examples/quickstart.rs`.
+`vector` is the input followed by the proof. Under IPFE each `coeffs` is a function key and the
+verifier sees only the answers; `flp.verify(&query, &vector)` is the plaintext shortcut (see
+`examples/quickstart.rs`).
 
 ## Circuits
 
@@ -47,11 +48,12 @@ Under IPFE each `coeffs` is a function key and the verifier sees only the answer
 | `OneHot { len }` | exactly one value is 1, the rest 0 |
 | `Membership { len, values }` | every value is one of `values` |
 | `NormBound { len, input_bits, norm_bits, square_chunk }` | values below `2^input_bits`, sum of squares below `2^norm_bits` |
-| `SignedNormBound { .. }` | the same for signed values, as in federated-learning clipping |
+| `SignedNormBound { .. }` | the same for signed values in `[-2^(input_bits-1), 2^(input_bits-1))`, as in federated learning |
 | `MeanVariance { len, input_bits }` | values below `2^input_bits`, each claimed `y` equals `x^2`, for private mean and variance |
 
-Circuits with auxiliary bits build their input with `encode`. Run `cargo run --example costs`
-for each circuit's vector length and query count.
+Circuits with auxiliary bits build their input with `encode`. `prove` does not check validity: an
+invalid input yields a proof that fails to verify. `cargo run --example costs` prints
+vector lengths and query counts.
 
 ## Writing a circuit
 
@@ -59,11 +61,10 @@ Implement `Circuit<F>`: `input_len`, `gadgets`, and an `eval` generic over `W: W
 returns outputs which must all be zero for a valid input. Wires only support affine operations;
 every multiplication goes through `calls.call(GadgetId(i), inputs)` on a gadget (`RangeProduct`,
 `SetProduct`, `Square`, `ParallelSum`, or your own `Gadget<F>`). The same `eval` builds both the
-proof and the queries. `Flp::new` runs each gadget's `check_params`, so a `RangeProduct` or
-`SetProduct` constant too large for the field is rejected. A gadget's `degree` must bound the
-degree of its `eval`; `prove` returns `FlpError::DegreeMismatch` when it detects an understated
-degree, and otherwise the proof fails to verify. `ParallelSum` proves only a sum, so never use it
-to batch zero checks.
+proof and the queries. `Flp::new` runs each gadget's `check_params`, which rejects `RangeProduct`
+and `SetProduct` constants too large for the field. A gadget's `degree` must bound the degree of
+its `eval`; if understated, `prove` returns `FlpError::DegreeMismatch` or the proof fails to
+verify. `ParallelSum` proves only a sum, so never batch zero checks with it.
 
 ## Security notes
 
@@ -71,8 +72,7 @@ to batch zero checks.
   tests only.
 - The `Query` holds the verifier's secret randomness: keep it from the prover. Never answer one
   vector under two different queries, which reveals a linear function of the input. Reusing one
-  query across many provers, as PEAR does, is covered by the reusable soundness and zero-knowledge
-  proofs in the PEAR paper.
+  query across many provers, as PEAR does, is proven sound and zero-knowledge in the PEAR paper.
 - A cheating proof passes with probability about its polynomial degree over the field size.
 
 ## Using it
@@ -84,9 +84,8 @@ ark-bls12-381 = { version = "0.6", default-features = false, features = ["scalar
 rand = "0.8"
 ```
 
-Any arkworks FFT field works in place of BLS12-381's scalar field. `rand` stays on 0.8 because
-arkworks 0.6 takes `rand` 0.8 generators. The `parallel` feature enables arkworks' multithreaded
-FFTs and spreads the prover's per-wire FFTs and gadget evaluations across threads.
+Build with a current stable Rust. `ark-bls12-381` can be swapped for any arkworks FFT field;
+`rand` stays on 0.8 to match arkworks 0.6. The `parallel` feature multithreads FFTs and proving.
 
 ## Build and test
 
